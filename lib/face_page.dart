@@ -5,11 +5,13 @@ import 'dart:async';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import './chat_box.dart';
 
 /// ⚙️ ĐỔI URL NÀY CHO ĐÚNG BACKEND NODEJS CỦA BẠN
-const String baseUrl = 'http://192.168.1.5:3000/api';
+final String baseUrl = dotenv.env['BASE_URL']!;
 
 class FacePage extends StatefulWidget {
   final CameraDescription camera;
@@ -151,6 +153,45 @@ class _FacePageState extends State<FacePage> {
       setState(() => verifying = false);
     }
   }
+
+  //Mở đoạn chat
+  void _openChatSheet() async {
+    final String baseUrl = dotenv.env['API_BASE_URL']!;
+    final url = "$baseUrl/chat/start";
+
+    // tạm hard-code user_id = 1
+    final res = await http.post(
+      Uri.parse(url),
+      headers: {"Content-Type": "application/json"},
+      body: jsonEncode({"user_id": 1}),
+    );
+
+    if (res.statusCode == 200) {
+      final data = jsonDecode(res.body);
+      final convId = data["conversation_id"];
+
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        builder: (_) {
+          return SizedBox(
+            height: MediaQuery.of(context).size.height * 0.6,
+            child: ChatBox(conversationId: convId),
+          );
+        },
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Không tạo được cuộc trò chuyện")),
+      );
+    }
+  }
+
+
 
   // =========================
   // ĐĂNG KÝ (menu → bottom sheet)
@@ -546,6 +587,16 @@ class _FacePageState extends State<FacePage> {
                 if (mounted) Navigator.pop(context);
               },
             ),
+            ListTile(
+              leading: const Icon(Icons.chat, color: Colors.lightBlueAccent),
+              title: const Text('Chat với Admin', style: TextStyle(color: Colors.white)),
+              subtitle: const Text('Báo lỗi & hỗ trợ', style: TextStyle(color: Colors.white54)),
+              onTap: () {
+                Navigator.pop(context); // đóng drawer
+                _openChatSheet();       // mở chat
+              },
+            ),
+
           ],
         ),
       ),
