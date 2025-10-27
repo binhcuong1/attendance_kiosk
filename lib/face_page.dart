@@ -69,10 +69,20 @@ class _FacePageState extends State<FacePage> {
       final res = await http
           .get(Uri.parse('$baseUrl/nhan-vien'))
           .timeout(const Duration(seconds: 8));
+
       if (res.statusCode == 200) {
-        final List list = jsonDecode(res.body);
-        employees = list.cast<Map<String, dynamic>>();
-        await _restoreLastEmployee();
+        final decoded = jsonDecode(res.body);
+
+        // backend của bạn: { success: true, data: [ ... ] }
+        final List list = (decoded is Map && decoded['data'] is List)
+            ? decoded['data'] as List
+            : (decoded is List ? decoded : <dynamic>[]);
+
+        setState(() {
+          employees = list.cast<Map<String, dynamic>>();
+        });
+
+        await _restoreLastEmployee(); // quan trọng để set selectedEmployeeId
       } else {
         _snack('Không tải được nhân viên (${res.statusCode})');
       }
@@ -126,10 +136,12 @@ class _FacePageState extends State<FacePage> {
         final ok = data['ok'] == true;
         final sim = data['similarity'];
         if (ok) {
-          message = '✅ Chấm công thành công (similarity: ${sim?.toStringAsFixed(3) ?? sim})';
+          message =
+              '✅ Chấm công thành công (similarity: ${sim?.toStringAsFixed(3) ?? sim})';
           _snack(message);
         } else {
-          message = '❌ Không khớp khuôn mặt${sim != null ? " (sim: $sim)" : ""}';
+          message =
+              '❌ Không khớp khuôn mặt${sim != null ? " (sim: $sim)" : ""}';
           _snack(message);
         }
       } catch (_) {
@@ -185,13 +197,11 @@ class _FacePageState extends State<FacePage> {
         },
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Không tạo được cuộc trò chuyện")),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Không tạo được cuộc trò chuyện")));
     }
   }
-
-
 
   // =========================
   // ĐĂNG KÝ (menu → bottom sheet)
@@ -258,8 +268,10 @@ class _FacePageState extends State<FacePage> {
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                  const Text('Đăng ký khuôn mặt',
-                      style: TextStyle(color: Colors.white, fontSize: 18)),
+                  const Text(
+                    'Đăng ký khuôn mặt',
+                    style: TextStyle(color: Colors.white, fontSize: 18),
+                  ),
                   const SizedBox(height: 12),
 
                   _employeeSelector(),
@@ -285,8 +297,10 @@ class _FacePageState extends State<FacePage> {
                     ),
                   const SizedBox(height: 8),
 
-                  Text('Bước ${step + 1}/3  •  $guide',
-                      style: const TextStyle(color: Colors.white70)),
+                  Text(
+                    'Bước ${step + 1}/3  •  $guide',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
                   const SizedBox(height: 8),
 
                   Row(
@@ -296,18 +310,22 @@ class _FacePageState extends State<FacePage> {
                           onPressed: uploading ? null : onCapture,
                           icon: uploading
                               ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child:
-                            CircularProgressIndicator(strokeWidth: 2),
-                          )
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
                               : const Icon(Icons.camera_alt),
-                          label:
-                          Text(uploading ? 'Đang gửi...' : '📸 Chụp ảnh'),
+                          label: Text(
+                            uploading ? 'Đang gửi...' : '📸 Chụp ảnh',
+                          ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.green,
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 28, vertical: 14),
+                              horizontal: 28,
+                              vertical: 14,
+                            ),
                           ),
                         ),
                       ),
@@ -317,13 +335,13 @@ class _FacePageState extends State<FacePage> {
                           onPressed: captured.isEmpty
                               ? null
                               : () {
-                            setState(() {
-                              captured.clear();
-                              step = 0;
-                              guide = 'Chụp chính diện';
-                            });
-                            setSheet(() {});
-                          },
+                                  setState(() {
+                                    captured.clear();
+                                    step = 0;
+                                    guide = 'Chụp chính diện';
+                                  });
+                                  setSheet(() {});
+                                },
                           icon: const Icon(Icons.refresh),
                           label: const Text('Chụp lại'),
                         ),
@@ -447,7 +465,10 @@ class _FacePageState extends State<FacePage> {
           decoration: const InputDecoration(hintText: '****'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Hủy')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Hủy'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(context, ctrl.text == adminPin),
             child: const Text('OK'),
@@ -477,73 +498,75 @@ class _FacePageState extends State<FacePage> {
             IconButton(
               icon: const Icon(Icons.menu),
               onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
-            )
+            ),
           ],
         ),
         endDrawer: _buildMenu(),
         body: _ready
             ? Stack(
-          children: [
-            // Camera preview (mirror)
-            Transform(
-              alignment: Alignment.center,
-              transform: Matrix4.rotationY(pi),
-              child: CameraPreview(_controller),
-            ),
+                children: [
+                  // Camera preview (mirror)
+                  Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.rotationY(pi),
+                    child: CameraPreview(_controller),
+                  ),
 
-            // Nút CHẤM CÔNG nổi phía dưới
-            Positioned(
-              left: 24,
-              right: 24,
-              bottom: 26 + (verifyMsg.isNotEmpty ? 64 : 0),
-              child: ElevatedButton.icon(
-                onPressed: verifying ? null : _captureVerify,
-                icon: verifying
-                    ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-                    : const Icon(Icons.verified_user_outlined),
-                label: Text(
-                  verifying ? 'Đang xử lý...' : '🔍 Chấm công',
-                  style: const TextStyle(fontSize: 18),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.orange,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 32,
-                    vertical: 16,
+                  // Nút CHẤM CÔNG nổi phía dưới
+                  Positioned(
+                    left: 24,
+                    right: 24,
+                    bottom: 26 + (verifyMsg.isNotEmpty ? 64 : 0),
+                    child: ElevatedButton.icon(
+                      onPressed: verifying ? null : _captureVerify,
+                      icon: verifying
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.verified_user_outlined),
+                      label: Text(
+                        verifying ? 'Đang xử lý...' : '🔍 Chấm công',
+                        style: const TextStyle(fontSize: 18),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.orange,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 32,
+                          vertical: 16,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                    ),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-              ),
-            ),
 
-            // Kết quả/Thông báo ngắn
-            if (verifyMsg.isNotEmpty)
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 16,
-                child: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.45),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    verifyMsg,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.greenAccent),
-                  ),
-                ),
+                  // Kết quả/Thông báo ngắn
+                  if (verifyMsg.isNotEmpty)
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: 16,
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.45),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          verifyMsg,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.greenAccent),
+                        ),
+                      ),
+                    ),
+                ],
+              )
+            : const Center(
+                child: CircularProgressIndicator(color: Colors.white),
               ),
-          ],
-        )
-            : const Center(child: CircularProgressIndicator(color: Colors.white)),
       ),
     );
   }
@@ -556,23 +579,50 @@ class _FacePageState extends State<FacePage> {
           padding: const EdgeInsets.symmetric(vertical: 8),
           children: [
             const ListTile(
-              title: Text('Bảng điều khiển', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-              subtitle: Text('Chọn thao tác', style: TextStyle(color: Colors.white70)),
+              title: Text(
+                'Bảng điều khiển',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              subtitle: Text(
+                'Chọn thao tác',
+                style: TextStyle(color: Colors.white70),
+              ),
             ),
             const Divider(color: Colors.white24),
             ListTile(
-              leading: const Icon(Icons.verified_user_outlined, color: Colors.orange),
-              title: const Text('Chấm công ngay', style: TextStyle(color: Colors.white)),
-              subtitle: const Text('Chụp 1 ảnh và xác thực', style: TextStyle(color: Colors.white54)),
+              leading: const Icon(
+                Icons.verified_user_outlined,
+                color: Colors.orange,
+              ),
+              title: const Text(
+                'Chấm công ngay',
+                style: TextStyle(color: Colors.white),
+              ),
+              subtitle: const Text(
+                'Chụp 1 ảnh và xác thực',
+                style: TextStyle(color: Colors.white54),
+              ),
               onTap: () async {
                 Navigator.pop(context);
                 await _captureVerify();
               },
             ),
             ListTile(
-              leading: const Icon(Icons.app_registration, color: Colors.greenAccent),
-              title: const Text('Đăng ký khuôn mặt (Admin)', style: TextStyle(color: Colors.white)),
-              subtitle: const Text('Chụp 3 ảnh: chính diện / trái / phải', style: TextStyle(color: Colors.white54)),
+              leading: const Icon(
+                Icons.app_registration,
+                color: Colors.greenAccent,
+              ),
+              title: const Text(
+                'Đăng ký khuôn mặt (Admin)',
+                style: TextStyle(color: Colors.white),
+              ),
+              subtitle: const Text(
+                'Chụp 3 ảnh: chính diện / trái / phải',
+                style: TextStyle(color: Colors.white54),
+              ),
               onTap: () async {
                 Navigator.pop(context);
                 await _openRegisterSheet();
@@ -581,7 +631,10 @@ class _FacePageState extends State<FacePage> {
             const Divider(color: Colors.white24),
             ListTile(
               leading: const Icon(Icons.refresh, color: Colors.white70),
-              title: const Text('Tải lại nhân viên', style: TextStyle(color: Colors.white)),
+              title: const Text(
+                'Tải lại nhân viên',
+                style: TextStyle(color: Colors.white),
+              ),
               onTap: () async {
                 await _loadEmployees();
                 if (mounted) Navigator.pop(context);
@@ -589,14 +642,19 @@ class _FacePageState extends State<FacePage> {
             ),
             ListTile(
               leading: const Icon(Icons.chat, color: Colors.lightBlueAccent),
-              title: const Text('Chat với Admin', style: TextStyle(color: Colors.white)),
-              subtitle: const Text('Báo lỗi & hỗ trợ', style: TextStyle(color: Colors.white54)),
+              title: const Text(
+                'Chat với Admin',
+                style: TextStyle(color: Colors.white),
+              ),
+              subtitle: const Text(
+                'Báo lỗi & hỗ trợ',
+                style: TextStyle(color: Colors.white54),
+              ),
               onTap: () {
                 Navigator.pop(context); // đóng drawer
-                _openChatSheet();       // mở chat
+                _openChatSheet(); // mở chat
               },
             ),
-
           ],
         ),
       ),
